@@ -28,6 +28,11 @@ class InstallerTests(unittest.TestCase):
             os.environ["STUDIO_PIP_INDEXES"] = json.dumps(indexes)
         site = self.root.parent / "site"
         site.mkdir()
+        self.host = self.root.parent / "host"
+        self.host.mkdir()
+        self.enterContext(
+            patch.object(install.sysconfig, "get_path", return_value=str(self.host))
+        )
         create = self.enterContext(patch.object(install.venv, "create"))
         self.enterContext(
             patch.object(install.subprocess, "check_output", return_value=str(site))
@@ -55,6 +60,50 @@ class InstallerTests(unittest.TestCase):
             self.assertNotIn("env", command.kwargs)
             self.assertFalse(any("://" in str(arg) for arg in command.args[0]))
         self.assertEqual(check.args[0][-1], metadata.parent / "speech")
+
+    def test_only_pip_and_torch_runtime_are_visible_before_speech_install(self):
+        _, run = self.mock_installer()
+        shared = {
+            "pip",
+            "torch",
+            "torchaudio",
+            "torchgen",
+            "functorch",
+            "triton",
+            "nvidia",
+            "cuda",
+            "torch-2.10.0.dist-info",
+            "nvidia_cublas_cu12-12.8.dist-info",
+            "cuda_bindings-13.0.dist-info",
+        }
+        private = {
+            "kernels",
+            "huggingface_hub",
+            "transformers",
+            "tokenizers",
+            "accelerate",
+        }
+        for name in shared | private | {f"{name}-1.0.dist-info" for name in private}:
+            package = self.host / name
+            package.mkdir()
+            (package / "marker").touch()
+        (self.host / "host.pth").write_text(str(self.host))
+        install.install(self.root)
+        site = self.root.parent / "site"
+        self.assertEqual({item.name for item in site.iterdir()}, shared)
+        for name in shared:
+            self.assertTrue(
+                (site / name / "marker").samefile(self.host / name / "marker")
+            )
+        libraries = run.call_args_list[0].args[0]
+        self.assertIn("accelerate==1.12.0", libraries)
+        self.assertFalse(any(str(arg).startswith("torchaudio==") for arg in libraries))
+
+    def test_missing_torchaudio_uses_the_host_torch_version(self):
+        _, run = self.mock_installer()
+        install.install(self.root)
+        libraries = run.call_args_list[0].args[0]
+        self.assertIn(f"torchaudio=={install.version('torch')}", libraries)
 
     def test_failed_pip_group_tries_backups_and_reuses_the_working_source(self):
         first, second = (

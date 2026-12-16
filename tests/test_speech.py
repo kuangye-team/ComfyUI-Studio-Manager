@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import sys
 import unittest
 from pathlib import Path
@@ -179,7 +180,13 @@ class SpeechTests(unittest.TestCase):
     def test_worker_with_local_model_double(self):
         key = nodes.QwenTTS.models[0]
         self.package(key)
+        for module in ("worker.py", "qwen.py"):
+            shutil.copy(Path(runtime.__file__).with_name(module), self.root)
+        host = self.root / "host"
+        host.mkdir()
         (self.root / "qwen_tts.py").write_text(
+            "import os, sys\n"
+            "assert os.environ['PYTHONPATH'] not in sys.path\n"
             "class Qwen3TTSModel:\n"
             "    @classmethod\n"
             "    def from_pretrained(cls, path, **kwargs):\n"
@@ -190,7 +197,8 @@ class SpeechTests(unittest.TestCase):
             "        return [[0.125, 0.25]], 24000\n"
         )
         with (
-            patch.dict(os.environ, {"PYTHONPATH": str(self.root)}),
+            patch.object(runtime, "__file__", str(self.root / "runtime.py")),
+            patch.dict(os.environ, {"PYTHONPATH": str(host)}),
         ):
             (result,) = nodes.QwenTTS().speak(
                 key, "Test", 42, speaker="Vivian", voice_description="Quiet"

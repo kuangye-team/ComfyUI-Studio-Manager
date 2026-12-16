@@ -18,7 +18,7 @@ python install.py
 
 使用整合包时，请将命令中的 `python` 换成整合包自带的 Python 解释器路径。
 
-最后一条命令会在 ComfyUI 的 Python 环境目录下创建 `studio-speech`，为三个语音引擎单独安装 Transformers 等依赖，并复用现有的 PyTorch。只使用模型管理功能时可以跳过这一步。安装和启动都不会自动下载模型权重。
+最后一条命令会在 ComfyUI 的 Python 环境目录下创建 `studio-speech`，三个语音引擎复用 ComfyUI 的 PyTorch，单独安装 Transformers、Hugging Face Hub 和 Accelerate。更换 PyTorch 后，重新运行 `python install.py` 即可重建语音环境。只使用模型管理功能时可以跳过这一步。安装和启动都不会自动下载模型权重。
 
 重启 ComfyUI，刷新浏览器，在侧栏打开 **模型管理**。插件自带前端，会根据浏览器的语言偏好显示中文或英文。
 

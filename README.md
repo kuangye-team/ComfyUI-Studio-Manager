@@ -18,7 +18,7 @@ python install.py
 
 If ComfyUI comes with a bundled Python, replace `python` with the path to that interpreter.
 
-The last command sets up all three speech engines in a separate `studio-speech` environment under ComfyUI's Python prefix. It reuses PyTorch and installs its own version of Transformers. You can skip this step if you only need the model manager. Model weights are downloaded separately.
+The last command sets up all three speech engines in a separate `studio-speech` environment under ComfyUI's Python prefix. It reuses ComfyUI's PyTorch runtime and installs its own versions of Transformers, Hugging Face Hub and Accelerate. Run `python install.py` again to rebuild the speech environment after changing PyTorch. You can skip this step if you only need the model manager. Model weights are downloaded separately.
 
 Restart ComfyUI, refresh the browser and open **Model management** in the sidebar. The bundled interface uses English or Chinese according to your browser preferences.
 

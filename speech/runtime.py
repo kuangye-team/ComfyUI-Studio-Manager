@@ -16,7 +16,7 @@ def interpreter():
 
 
 def _run(command, work, check_interrupt):
-    env = {**os.environ, "HF_HUB_OFFLINE": "1", "PYTHONUTF8": "1"}
+    env = {**os.environ, "HF_HUB_OFFLINE": "1"}
     with subprocess.Popen(
         command, cwd=work, env=env, stdin=subprocess.DEVNULL
     ) as process:
@@ -59,7 +59,9 @@ def synthesize(engine, operation, directory, *, reference_audio, **options):
         python = interpreter()
         if not python.is_file():
             raise RuntimeError("Reinstall Studio Manager to restore speech support.")
-        command = [str(python), str(Path(__file__).with_name("worker.py").absolute())]
+        # Ignore the host's PYTHONPATH and PYTHONHOME but keep sibling imports.
+        worker = Path(__file__).with_name("worker.py").absolute()
+        command = [str(python), "-E", "-X", "utf8", str(worker)]
         (work / "request.json").write_text(json.dumps(request), encoding="utf-8")
         model_management.throw_exception_if_processing_interrupted()
         if device.type != "cpu":

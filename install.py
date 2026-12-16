@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import sysconfig
@@ -9,8 +10,37 @@ import tempfile
 import tomllib
 import venv
 from importlib.metadata import version
-from importlib.util import find_spec
 from pathlib import Path
+
+
+def _share_torch_runtime(source, site):
+    # Link only the existing PyTorch build, its native backends and pip.
+    # Include wheel metadata so pip can satisfy the exact torch pin locally.
+    packages = {
+        "pip",
+        "torch",
+        "torchaudio",
+        "functorch",
+        "torchgen",
+        "triton",
+        "pytorch_triton",
+        "nvidia",
+        "cuda",
+    }
+    for entry in source.iterdir():
+        name = entry.name
+        if name.endswith(".dist-info"):
+            name = name.partition("-")[0]
+        if name not in packages and not name.startswith(("nvidia_", "cuda_")):
+            continue
+        if not entry.is_dir():
+            continue
+        target = site / entry.name
+        if os.name == "nt":
+            # No administrator privileges or Developer Mode required.
+            shutil.copytree(entry, target, copy_function=os.link)
+        else:
+            target.symlink_to(entry, target_is_directory=True)
 
 
 def _install_packages(pip, packages, indexes):
@@ -47,8 +77,6 @@ def _build(root):
     groups = tomllib.loads(
         Path(__file__).with_name("pyproject.toml").read_text(encoding="utf-8")
     )["dependency-groups"]
-    # Share the instance's existing PyTorch build. Packages installed here
-    # take precedence only inside the speech worker.
     venv.create(root, symlinks=os.name != "nt")
     python = root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     site = Path(
@@ -62,12 +90,10 @@ def _build(root):
             text=True,
         ).strip()
     )
-    (site / "comfyui.pth").write_text(
-        sysconfig.get_path("purelib") + "\n", encoding="utf-8"
-    )
+    _share_torch_runtime(Path(sysconfig.get_path("purelib")), site)
     torch = version("torch")
     requirements = [*groups["speech"], f"torch=={torch}"]
-    if not find_spec("torchaudio"):
+    if not (site / "torchaudio").is_dir():
         requirements.append(f"torchaudio=={torch}")
     pip = [
         python,

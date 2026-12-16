@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-studio-manager"
 description = "Manage models and media, generate speech and edit video in ComfyUI."
-version = "1.0.2"
+version = "1.0.3"
 license = "GPL-3.0-only"
 license-files = ["LICENSE.txt"]
 dependencies = [
@@ -10,8 +10,6 @@ dependencies = [
     "httpx[socks]>=0.27",
     "requests[socks]>=2.28",
     "soundfile>=0.13",
-    "accelerate>=1.12",
-    "librosa>=0.11",
 ]
 
 [project.urls]
@@ -24,5 +22,15 @@ Icon = ""
 
 # Install only inference dependencies, without upstream demo and training extras.
 [dependency-groups]
-speech = ["transformers==4.57.3", "numpy>=2.0", "sox>=1.5", "onnxruntime>=1.18"]
+speech = [
+    "transformers==4.57.3",
+    "accelerate==1.12.0",
+    "numpy>=2.0",
+    "sox>=1.5",
+    "onnxruntime>=1.18",
+    "soundfile>=0.13",
+    "librosa>=0.11",
+    "einops",
+    "pydantic>=2",
+]
 speech-engines = ["qwen-tts==0.1.1", "voxcpm==2.0.3"]
