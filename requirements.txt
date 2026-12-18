@@ -1,6 +1,7 @@
 huggingface_hub>=0.34
 modelscope-hub>=0.7.3
 httpx[socks]>=0.27
+packaging>=20
 requests[socks]>=2.28
 soundfile>=0.13
 # install.py adds the model libraries listed in pyproject.toml in a separate environment.
