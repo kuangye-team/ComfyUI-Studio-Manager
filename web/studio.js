@@ -368,11 +368,19 @@ class StudioManager {
       if (version !== this.version) return;
       const form = element("form", "sm-settings");
       const edits = new Map();
-      for (const [id, label] of [["huggingface", "Hugging Face"], ["modelscope", "ModelScope"]]) {
+      for (const [id, label, tokenUrl] of [
+        ["huggingface", "Hugging Face", "https://huggingface.co/settings/tokens"],
+        ["modelscope", "ModelScope", "https://modelscope.cn/my/myaccesstoken"],
+      ]) {
         const token = field(label + t("Access Keys"), "password");
         token.input.placeholder = saved[id] ? t("Enter a new key to replace") : t("Enter an access token");
         const status = element("small", "sm-hint", saved[id] ? t("Set") : t("Not set"));
-        const action = element("div", "sm-setting-footer", status);
+        const link = element("a", "sm-token-link", t("Get token"), " ↗");
+        link.href = tokenUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.setAttribute("aria-label", t("Get token") + " (" + label + ")");
+        const action = element("div", "sm-setting-footer", status, link);
         token.input.addEventListener("input", () => {
           if (token.input.value) edits.set(id, token.input.value);
           else edits.delete(id);

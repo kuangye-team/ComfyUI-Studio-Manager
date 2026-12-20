@@ -7,6 +7,7 @@ import torch.nn.functional as F
 
 FPS = 24
 RATE = 32000
+MAX_RESOLUTION = 16384  # ComfyUI node input range
 
 
 class VideoCut(NamedTuple):
@@ -40,15 +41,11 @@ def audio_track(wave):
 
 def edit_format(video, edit_size, target_width=0, target_height=0):
     width, height = video.get_dimensions()
-    scale = min(480 / min(height, width), 832 / max(height, width))
-    if edit_size == "original":
-        scale = min(1, scale)
-    size = tuple(max(2, 2 * int((side * scale + 1e-6) / 2)) for side in (height, width))
+    size = tuple(max(2, side // 2 * 2) for side in (height, width))
     if edit_size == "custom":
-        if (not 2 <= target_height <= size[0] or not 2 <= target_width <= size[1]
-                or target_width % 2 or target_height % 2
+        if (min(target_height, target_width) < 2 or target_width % 2 or target_height % 2
                 or abs(target_width * height - target_height * width) >= 2 * max(width, height)):
-            raise ValueError("Keep the original video proportions and stay within the size limit.")
+            raise ValueError("Use even dimensions and keep the original video proportions.")
         size = target_height, target_width
     return size, float(video.get_frame_rate())
 
@@ -72,8 +69,7 @@ def read_clip(video, size=None, limit=None, fit=False):
             raise ValueError("This video could not be read. Try another clip.")
         if size is None:
             h, w = images.shape[1:3]
-            scale = min(1, 480 / min(h, w), 832 / max(h, w))
-            size = tuple(max(32, round(side * scale / 32) * 32) for side in (h, w))
+            size = tuple(max(32, round(side / 32) * 32) for side in (h, w))
         if frames is None:
             frames = images.new_empty((count, *size, 3))
         index = (torch.arange(stop - start) * float(data.frame_rate) / FPS).round().long()
@@ -108,9 +104,9 @@ class H3Clip:
             "video": ("VIDEO",),
             "duration": ("FLOAT", {"default": 5, "min": 0.1, "max": 14}),
         }, "optional": {
-            "edit_size": (["original", "maximum", "custom"],),
-            "width": ("INT", {"default": 0, "min": 0, "max": 1344}),
-            "height": ("INT", {"default": 0, "min": 0, "max": 1344}),
+            "edit_size": (["original", "custom"],),
+            "width": ("INT", {"default": 0, "min": 0, "max": MAX_RESOLUTION}),
+            "height": ("INT", {"default": 0, "min": 0, "max": MAX_RESOLUTION}),
         }}
 
     def prepare(self, video, duration, edit_size=None, width=0, height=0):
@@ -152,9 +148,9 @@ class H3Transition:
             "duration": ("FLOAT", {"default": 3, "min": 0.5, "max": 10}),
         }, "optional": {
             "next_video": ("VIDEO",),
-            "edit_size": (["original", "maximum", "custom"],),
-            "width": ("INT", {"default": 0, "min": 0, "max": 832}),
-            "height": ("INT", {"default": 0, "min": 0, "max": 832}),
+            "edit_size": (["original", "custom"],),
+            "width": ("INT", {"default": 0, "min": 0, "max": MAX_RESOLUTION}),
+            "height": ("INT", {"default": 0, "min": 0, "max": MAX_RESOLUTION}),
             "start": ("FLOAT", {"default": 1, "min": 0}),
         }}
 

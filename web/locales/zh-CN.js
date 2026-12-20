@@ -120,6 +120,7 @@ export default {
   "Link created": "已创建关联",
   "Link destination": "关联位置",
   "Linked file": "关联文件",
+  "Get token": "获取令牌",
   "Loading settings…": "正在读取设置…",
   "Loading transfers…": "正在读取传输任务…",
   "Model file URL": "模型文件链接",

@@ -107,6 +107,31 @@ class RouteTests(unittest.IsolatedAsyncioTestCase):
         result = await self.client.post("/studio-manager/media/output/delete", json=args)
         self.assertEqual(result.status, 400)
 
+    async def test_instance_reads_plugin_versions_only_on_request(self):
+        nodes = self.base / "custom_nodes"
+        extra = self.base / "extra"
+        self.paths.get_folder_paths = {"custom_nodes": [nodes, self.base / "missing", extra]}.__getitem__
+        for folder, data in [
+            (nodes / "ComfyUI-Studio-Manager", b'[project]\nversion = "1.0.3"'),
+            (nodes / ".disabled" / "ComfyUI-Studio-Manager", b'[project]\nversion = "0.1"'),
+            (extra / "comfyui-gguf-reboot", b'[project]\nversion = "26.12.09"'),
+            (extra / ".disabled" / "Extra@old", b'[project]\nversion = "2.0"'),
+            (nodes / "broken", b'[project'),
+            (nodes / "invalid", b'[project]\nversion = 42'),
+            (nodes / "oversized", b'[project]\nversion = "9"\n' + b' ' * 65536),
+        ]:
+            folder.mkdir(parents=True)
+            (folder / "pyproject.toml").write_bytes(data)
+        url = "/studio-manager/instance"
+        self.assertNotIn("plugin_versions", await (await self.client.get(url)).json())
+        response = await self.client.get(url, params={"include": "plugin_versions"})
+        self.assertEqual(response.status, 200)
+        self.assertEqual((await response.json())["plugin_versions"], {
+            "comfyui-studio-manager": "1.0.3",
+            "comfyui-gguf-reboot": "26.12.09",
+            "extra@old": "2.0",
+        })
+
     async def test_instance_only_reports_running_manager_policy(self):
         self.paths.base_path = str(self.base / "data")
         policy = {"network_mode": "public", "security_level": "strong"}

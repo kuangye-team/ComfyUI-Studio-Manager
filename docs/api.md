@@ -16,6 +16,8 @@ Use the ComfyUI server's base URL and the prefix `/studio-manager`. Send JSON fo
 
 If ComfyUI-Manager is already running and exposes its configuration, `manager` includes `network_mode` and `security_level`.
 
+Use `GET /studio-manager/instance?include=plugin_versions` to include `plugin_versions`, a map from lowercase plugin folder names to static `[project].version` strings in `pyproject.toml`. The scan covers configured custom node roots and their `.disabled` folders. Missing, unreadable or malformed metadata and files larger than 64 KiB are skipped. A declaration alone does not indicate whether a plugin is loaded.
+
 ## Find a destination
 
 | Request | Result |

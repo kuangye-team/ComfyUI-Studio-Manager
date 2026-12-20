@@ -70,7 +70,6 @@ class TimelineTests(unittest.TestCase):
                                  get_duration=lambda: 1)
         data = SimpleNamespace(images=torch.ones(30, 90, 160, 3), frame_rate=30, audio=None)
         source.as_trimmed = lambda *a, **kw: SimpleNamespace(get_components=lambda: data)
-        self.assertEqual(video.edit_format(source, "maximum"), ((468, 832), 30))
         padded, _, w, h, _, cut = video.H3Clip().prepare(source, 14, "original")
         self.assertEqual((w, h), (160, 96))
         frames, audio, fps = video.H3Finish().export(padded, cut)
@@ -78,20 +77,29 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(fps, 30)
         self.assertIsNone(audio)
 
-    def test_large_portrait_and_short_side_limit(self):
+    def test_large_portrait_and_square_preserve_dimensions(self):
         source = SimpleNamespace(get_dimensions=lambda: (1080, 1920), get_frame_rate=lambda: 25)
-        self.assertEqual(video.edit_format(source, "original"), ((832, 468), 25))
+        self.assertEqual(video.edit_format(source, "original"), ((1920, 1080), 25))
         source.get_dimensions = lambda: (800, 800)
-        self.assertEqual(video.edit_format(source, "maximum"), ((480, 480), 25))
+        self.assertEqual(video.edit_format(source, "original"), ((800, 800), 25))
+
+    def test_clip_and_transition_preserve_native_size(self):
+        source = SimpleNamespace(get_dimensions=lambda: (1280, 736), get_frame_rate=lambda: 24)
+        with patch.object(video, "read_clip", return_value=clip(96)) as read:
+            result = video.H3Clip().prepare(source, 2, "original")
+            self.assertEqual(read.call_args.args[1], (736, 1280))
+            self.assertEqual(result[-1].size, (736, 1280))
+            result = video.H3Transition().prepare(source, "extend", 2, edit_size="original")
+            self.assertEqual(result[-1].size, (736, 1280))
 
     def test_custom_dimensions_for_edits_and_extensions(self):
         source = SimpleNamespace(get_dimensions=lambda: (1920, 1080), get_frame_rate=lambda: 30)
         self.assertEqual(video.edit_format(source, "custom", 640, 360), ((360, 640), 30))
-        for width, height in [(640, 400), (641, 360), (1920, 1080), (0, 0)]:
+        for width, height in [(640, 400), (641, 360), (1920, 1070), (0, 0)]:
             with self.assertRaises(ValueError):
                 video.edit_format(source, "custom", width, height)
         with patch.object(video, "read_clip", return_value=clip(96)):
             for node in (video.H3Clip(), video.H3Transition()):
                 kwargs = {"mode": "extend"} if isinstance(node, video.H3Transition) else {}
-                result = node.prepare(source, duration=2, edit_size="custom", width=640, height=360, **kwargs)
-                self.assertEqual(result[-1].size, (360, 640))
+                result = node.prepare(source, duration=2, edit_size="custom", width=3840, height=2160, **kwargs)
+                self.assertEqual(result[-1].size, (2160, 3840))

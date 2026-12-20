@@ -298,7 +298,8 @@
   to { background-position-x: 0%; }
 }
 .sm-task .sm-button { justify-self: start; }
-.sm-setting-footer { justify-content: space-between; min-height: 22px; }
+.sm-setting-footer { flex-wrap: wrap; min-height: 22px; }
+.sm-token-link { margin-inline-start: auto; color: var(--sm-accent); font-size: 12px; text-decoration: underline; }
 .sm-settings-intro { margin-bottom: 16px !important; }
 .sm-settings { max-width: 540px; }
 @container (min-width: 420px) {
